@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic 8 Puzzle Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap');
+
+        :root {
+            --tile-size: 100px;
+            --board-gap: 8px;
+            --board-padding: 12px;
+        }
+
+        body {
+            font-family: 'Noto Nastaliq Urdu', 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            direction: rtl;
+            background: linear-gradient(45deg, #ff9a9e, #fad0c4, #84fab0, #8fd3f4, #a18cd1, #fbc2eb);
+            background-size: 400% 400%;
+            animation: gradientAnimation 15s ease infinite;
+        }
+
+        @keyframes gradientAnimation {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.2);
+            width: 90%;
+            max-width: 480px;
+            text-align: center;
+            position: relative; /* For positioning the emoji */
+        }
+
+        .game-header h1 {
+            color: #1a237e;
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 700;
+            /* Changed from Puzzle Challenge-8 */
+            content: "Puzzle Challenge-8";
+        }
+        
+        .game-header p {
+            font-size: 1.1em;
+            color: #333;
+            margin-top: 5px;
+            margin-bottom: 25px;
+        }
+        
+        #stats-bar {
+            background-color: rgba(255, 255, 255, 0.5);
+            color: #1a237e;
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        #puzzle-board {
+            display: grid;
+            grid-template-columns: repeat(3, var(--tile-size));
+            grid-gap: var(--board-gap);
+            margin: 0 auto;
+            padding: var(--board-padding);
+            background-color: rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            width: calc(3 * var(--tile-size) + 2 * var(--board-gap) + 2 * var(--board-padding));
+        }
+
+        .puzzle-tile {
+            width: var(--tile-size);
+            height: var(--tile-size);
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            font-size: 2.8em;
+            font-weight: bold;
+            color: #0d47a1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+
+        .puzzle-tile:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .empty {
+            background-color: transparent;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        button#shuffle-button {
+            padding: 15px 35px;
+            font-size: 1.2em;
+            font-family: 'Noto Nastaliq Urdu', sans-serif;
+            color: #fff;
+            background-image: linear-gradient(45deg, #28a745 0%, #218838 100%);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-top: 25px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        button#shuffle-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.5);
+        }
+        
+        /* Winning Emoji Styles */
+        #win-emoji {
+            font-size: 8em; /* Big emoji */
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            pointer-events: none; /* Can't click the emoji */
+            opacity: 0;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        #win-emoji.visible {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="win-emoji">👍</div>
+        <div class="game-header">
+            <h1>Puzzle Challenge-8</h1>
+            <p>shaheen school & coaching center 03138682068</p>
+        </div>
+        
+        <div id="stats-bar">
+            وقت: <span id="timer">00:00</span>
+        </div>
+
+        <div id="puzzle-board"></div>
+        <button id="shuffle-button">نئی گیم</button>
+    </div>
+    
+    <script>
+        const puzzleBoard = document.getElementById('puzzle-board');
+        const timerSpan = document.getElementById('timer');
+        const shuffleButton = document.getElementById('shuffle-button');
+        const winEmoji = document.getElementById('win-emoji');
+
+        let tiles = [];
+        let emptyTileIndex = 8;
+        let seconds = 0;
+        let timerInterval;
+
+        function createTiles() {
+            for (let i = 0; i < 9; i++) {
+                const tile = document.createElement('div');
+                tile.classList.add('puzzle-tile');
+                tile.dataset.index = i;
+                tile.addEventListener('click', () => moveTile(parseInt(tile.dataset.index)));
+                puzzleBoard.appendChild(tile);
+                tiles.push(tile);
+            }
+        }
+
+        function startGame() {
+            clearInterval(timerInterval);
+            seconds = 0;
+            timerSpan.textContent = '00:00';
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            let tempContent;
+            do {
+                tempContent = ['1', '2', '3', '4', '5', '6', '7', '8', ''].sort(() => Math.random() - 0.5);
+            } while (!isSolvable(tempContent.map(c => c ? parseInt(c) : 0)));
+
+            tiles.forEach((tile, index) => {
+                tile.textContent = tempContent[index];
+                tile.classList.remove('empty');
+                if (tile.textContent === '') {
+                    tile.classList.add('empty');
+                    emptyTileIndex = index;
+                }
+            });
+            
+            winEmoji.classList.remove('visible');
+        }
+        
+        function updateTimer() {
+            seconds++;
+            const min = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const sec = (seconds % 60).toString().padStart(2, '0');
+            timerSpan.textContent = `${min}:${sec}`;
+        }
+
+        function moveTile(clickedIndex) {
+            // Stop moving if game is already won
+            if (!timerInterval) return;
+
+            const emptyRow = Math.floor(emptyTileIndex / 3);
+            const emptyCol = emptyTileIndex % 3;
+            const clickedRow = Math.floor(clickedIndex / 3);
+            const clickedCol = clickedIndex % 3;
+
+            const isAdjacent = (Math.abs(emptyRow - clickedRow) === 1 && emptyCol === clickedCol) ||
+                               (Math.abs(emptyCol - clickedCol) === 1 && emptyRow === clickedRow);
+
+            if (isAdjacent) {
+                swapTiles(clickedIndex, emptyTileIndex);
+                checkWin();
+            }
+        }
+
+        function swapTiles(index1, index2) {
+            const tile1 = tiles[index1];
+            const tile2 = tiles[index2];
+            
+            const tempContent = tile1.textContent;
+            tile1.textContent = tile2.textContent;
+            tile2.textContent = tempContent;
+
+            tile1.classList.toggle('empty');
+            tile2.classList.toggle('empty');
+            emptyTileIndex = tile1.classList.contains('empty') ? index1 : index2;
+        }
+
+        function checkWin() {
+            // Winning condition 1: Horizontal (seedha)
+            const isHorizontalWin = tiles[0].textContent == '1' && tiles[1].textContent == '2' && tiles[2].textContent == '3' &&
+                                      tiles[3].textContent == '4' && tiles[4].textContent == '5' && tiles[5].textContent == '6' &&
+                                      tiles[6].textContent == '7' && tiles[7].textContent == '8';
+
+            // Winning condition 2: Vertical (lamba)
+            const isVerticalWin = tiles[0].textContent == '1' && tiles[3].textContent == '2' && tiles[6].textContent == '3' &&
+                                    tiles[1].textContent == '4' && tiles[4].textContent == '5' && tiles[7].textContent == '6' &&
+                                    tiles[2].textContent == '7' && tiles[5].textContent == '8';
+
+            if (tiles[8].classList.contains('empty') && (isHorizontalWin || isVerticalWin)) {
+                clearInterval(timerInterval);
+                timerInterval = null; // Mark game as won
+                winEmoji.classList.add('visible');
+            }
+        }
+        
+        function isSolvable(arr) {
+            let inversions = 0;
+            const flatTiles = arr.filter(num => num !== 0);
+            for (let i = 0; i < flatTiles.length - 1; i++) {
+                for (let j = i + 1; j < flatTiles.length; j++) {
+                    if (flatTiles[i] > flatTiles[j]) {
+                        inversions++;
+                    }
+                }
+            }
+            return inversions % 2 === 0;
+        }
+        
+        shuffleButton.addEventListener('click', startGame);
+
+        createTiles();
+        startGame();
+    </script>
+
+</body>
+</html>
